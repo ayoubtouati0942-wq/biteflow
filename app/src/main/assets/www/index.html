@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>BITEFLOW — Food Delivery</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   RESET & VARIABLES
+   ============================================================ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+:root {
+  --bg:     #070707;
+  --bg2:    #0d0d0d;
+  --card:   #111111;
+  --card2:  #181818;
+  --card3:  #1e1e1e;
+  --border: rgba(255,255,255,0.07);
+  --border2:rgba(255,255,255,0.12);
+  --acc:    #FF4D1C;
+  --acc2:   #FF8A00;
+  --gold:   #F5C518;
+  --green:  #4ADE80;
+  --white:  #F8F5EE;
+  --muted:  rgba(248,245,238,0.45);
+  --muted2: rgba(248,245,238,0.25);
+  --glass:  rgba(255,255,255,0.04);
+  --nav-h:  72px;
+}
+html { font-size:16px; }
+body {
+  background:var(--bg);
+  color:var(--white);
+  font-family:'DM Sans',sans-serif;
+  min-height:100dvh;
+  overflow:hidden;
+  user-select:none;
+}
+/* Noise overlay */
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+  pointer-events:none; z-index:9999;
+}
+img { display:block; max-width:100%; }
+button { cursor:pointer; border:none; background:none; color:inherit; font-family:inherit; }
+input, textarea { font-family:inherit; color:inherit; }
+::-webkit-scrollbar { display:none; }
+scrollbar-width: none;
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+#app {
+  width:100%;
+  max-width:430px;
+  height:100dvh;
+  margin:0 auto;
+  position:relative;
+  background:var(--bg);
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
+}
+.page {
+  position:absolute;
+  inset:0;
+  bottom:var(--nav-h);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  opacity:0;
+  pointer-events:none;
+  transform:translateX(20px);
+  transition:opacity .28s ease, transform .28s ease;
+}
+.page.active {
+  opacity:1;
+  pointer-events:all;
+  transform:translateX(0);
+}
+.scroll-area {
+  flex:1;
+  overflow-y:auto;
+  padding-bottom:16px;
+  scrollbar-width:none;
+}
+.scroll-area::-webkit-scrollbar { display:none; }
+
+/* ============================================================
+   TYPOGRAPHY
+   ============================================================ */
+.font-display { font-family:'Syne',sans-serif; }
+h1,h2,h3 { font-family:'Syne',sans-serif; }
+
+/* ============================================================
+   BOTTOM NAV
+   ============================================================ */
+#bottom-nav {
+  height:var(--nav-h);
+  background:rgba(10,10,10,0.97);
+  backdrop-filter:blur(24px);
+  border-top:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  padding:0 8px 10px;
+  flex-shrink:0;
+  position:relative;
+  z-index:200;
+}
+.nav-btn {
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  padding:8px 20px;
+  border-radius:14px;
+  transition:background .2s;
+  position:relative;
+}
+.nav-btn.active { background:rgba(255,77,28,0.1); }
+.nav-btn svg { width:22px; height:22px; stroke:var(--muted); transition:stroke .2s; }
+.nav-btn.active svg { stroke:var(--acc); }
+.nav-label { font-size:10px; color:var(--muted); font-weight:500; transition:color .2s; }
+.nav-btn.active .nav-label { color:var(--acc); }
+.cart-badge {
+  position:absolute; top:4px; right:12px;
+  min-width:18px; height:18px;
+  background:var(--acc); border-radius:9px;
+  font-size:10px; font-weight:700; color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  border:2px solid var(--bg);
+  padding:0 3px;
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast {
+  position:fixed; top:80px; left:50%; transform:translateX(-50%) translateY(-10px);
+  background:var(--card3); border:1px solid var(--border2);
+  border-radius:14px; padding:12px 20px;
+  font-size:14px; font-weight:500;
+  display:flex; align-items:center; gap:8px;
+  z-index:9998; opacity:0;
+  transition:opacity .3s, transform .3s;
+  white-space:nowrap;
+  box-shadow:0 8px 32px rgba(0,0,0,0.5);
+}
+#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+/* ============================================================
+   MODAL OVERLAY
+   ============================================================ */
+#modal-overlay {
+  position:fixed; inset:0;
+  background:rgba(0,0,0,0.7);
+  backdrop-filter:blur(4px);
+  z-index:500;
+  opacity:0; pointer-events:none;
+  transition:opacity .25s;
+}
+#modal-overlay.show { opacity:1; pointer-events:all; }
+#modal-sheet {
+  position:fixed; bottom:0; left:50%;
+  transform:translateX(-50%) translateY(100%);
+  width:100%; max-width:430px;
+  background:var(--card);
+  border-radius:28px 28px 0 0;
+  z-index:501;
+  transition:transform .35s cubic-bezier(.2,.8,.3,1);
+  max-height:90dvh;
+  overflow-y:auto;
+  padding-bottom:32px;
+}
+#modal-sheet.show { transform:translateX(-50%) translateY(0); }
+.modal-handle {
+  width:40px; height:4px; background:var(--border2);
+  border-radius:2px; margin:14px auto 20px;
+}
+
+/* ============================================================
+   COMMON COMPONENTS
+   ============================================================ */
+.pill {
+  display:inline-flex; align-items:center; gap:4px;
+  padding:4px 12px; border-radius:20px;
+  font-size:11px; font-weight:600; letter-spacing:.4px;
+  text-transform:uppercase;
+}
+.pill-acc { background:rgba(255,77,28,.15); color:var(--acc); }
+.pill-gold { background:rgba(245,197,24,.15); color:var(--gold); }
+.pill-green { background:rgba(74,222,128,.12); color:var(--green); }
+
+.rating { display:flex; align-items:center; gap:4px; font-size:13px; font-weight:600; color:var(--gold); }
+
+.btn-primary {
+  width:100%; height:54px;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  border-radius:16px;
+  font-family:'Syne',sans-serif; font-size:16px; font-weight:700; color:#fff;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  box-shadow:0 6px 28px rgba(255,77,28,.35);
+  transition:transform .18s, box-shadow .18s, opacity .18s;
+}
+.btn-primary:active { transform:scale(.97); box-shadow:0 2px 12px rgba(255,77,28,.3); }
+.btn-primary:disabled { opacity:.5; pointer-events:none; }
+
+.btn-ghost {
+  height:44px; padding:0 18px;
+  border:1.5px solid var(--border2);
+  border-radius:12px;
+  font-size:14px; font-weight:500;
+  display:flex; align-items:center; gap:6px;
+  transition:background .18s, border-color .18s;
+}
+.btn-ghost:hover { background:var(--glass); }
+
+.icon-btn {
+  width:40px; height:40px;
+  background:rgba(0,0,0,.5);
+  backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1);
+  border-radius:12px;
+  display:flex; align-items:center; justify-content:center;
+  transition:background .18s;
+}
+.icon-btn svg { width:18px; height:18px; stroke:var(--white); }
+.icon-btn:active { background:rgba(255,255,255,.1); }
+
+.divider { height:1px; background:var(--border); margin:0 18px; }
+.divider-full { height:8px; background:var(--bg2); }
+
+.sec-header {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:0 18px; margin-bottom:14px;
+}
+.sec-title { font-family:'Syne',sans-serif; font-size:18px; font-weight:700; }
+.sec-link { font-size:13px; color:var(--acc); font-weight:600; }
+
+.input-field {
+  background:var(--card2); border:1px solid var(--border);
+  border-radius:14px; padding:14px 16px;
+  font-size:14px; width:100%; outline:none;
+  transition:border-color .2s;
+}
+.input-field:focus { border-color:var(--acc); }
+.input-field::placeholder { color:var(--muted); }
+
+/* ============================================================
+   STATUS BAR
+   ============================================================ */
+.status-bar {
+  height:48px; padding:14px 22px 0;
+  display:flex; justify-content:space-between; align-items:center;
+  flex-shrink:0; position:relative; z-index:10;
+}
+.sb-time { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; }
+.sb-icons { display:flex; gap:5px; align-items:center; }
+.sb-icons svg { width:16px; height:16px; fill:var(--white); }
+
+/* ============================================================
+   PAGE: HOME
+   ============================================================ */
+#page-home .hero {
+  position:relative; height:280px; flex-shrink:0; overflow:hidden;
+}
+#page-home .hero-bg {
+  position:absolute; inset:0;
+  background:linear-gradient(180deg,rgba(7,7,7,.2) 0%,rgba(7,7,7,0) 35%,rgba(7,7,7,.9) 100%),
+    url('https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=900&q=80') center/cover no-repeat;
+  animation:hzoom 14s ease-in-out infinite alternate;
+}
+@keyframes hzoom { from{transform:scale(1.02)} to{transform:scale(1.1)} }
+#page-home .hero-content {
+  position:relative; z-index:5; padding:0 18px;
+  height:100%; display:flex; flex-direction:column; justify-content:flex-end; padding-bottom:20px;
+}
+.hero-topbar {
+  position:absolute; top:0; left:0; right:0;
+  padding:12px 18px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.location-chip {
+  display:flex; align-items:center; gap:6px;
+  background:rgba(0,0,0,.55); backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1); border-radius:30px;
+  padding:7px 14px; font-size:13px; font-weight:500;
+}
+.loc-dot { width:7px; height:7px; background:var(--acc); border-radius:50%; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.6;transform:scale(1.4)} }
+.user-avatar {
+  width:40px; height:40px; border-radius:50%;
+  background:url('https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80') center/cover;
+  border:2px solid var(--acc); box-shadow:0 0 14px rgba(255,77,28,.4);
+}
+.hero-greeting { font-size:13px; color:rgba(248,245,238,.65); margin-bottom:4px; }
+.hero-title { font-family:'Syne',sans-serif; font-size:30px; font-weight:800; line-height:1.08; text-shadow:0 2px 20px rgba(0,0,0,.5); }
+.hero-title span { color:var(--acc); }
+
+.search-bar-wrap { margin:-22px 16px 0; position:relative; z-index:10; }
+.search-bar {
+  background:var(--card2); border:1px solid var(--border2);
+  border-radius:16px; padding:13px 16px;
+  display:flex; align-items:center; gap:10px;
+  box-shadow:0 8px 32px rgba(0,0,0,.5);
+}
+.search-bar svg { width:18px; height:18px; stroke:var(--muted); flex-shrink:0; }
+.search-bar input { background:none; border:none; outline:none; font-size:14px; flex:1; color:var(--white); }
+.search-bar input::placeholder { color:var(--muted); }
+.filter-btn {
+  width:36px; height:36px; background:var(--acc); border-radius:10px;
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+.filter-btn svg { width:15px; height:15px; stroke:#fff; }
+
+.cats-row { display:flex; gap:10px; padding:16px 18px; overflow-x:auto; }
+.cat-chip {
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  flex-shrink:0; cursor:pointer; transition:transform .18s;
+}
+.cat-chip:active { transform:scale(.94); }
+.cat-icon {
+  width:58px; height:58px; border-radius:18px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:26px; transition:all .2s;
+  background:var(--card2); border:1px solid var(--border);
+}
+.cat-chip.active .cat-icon { background:var(--acc); border-color:var(--acc); box-shadow:0 4px 20px rgba(255,77,28,.35); }
+.cat-name { font-size:11px; color:var(--muted); font-weight:500; transition:color .2s; }
+.cat-chip.active .cat-name { color:var(--white); }
+
+.promo-banner {
+  margin:4px 18px 16px;
+  background:linear-gradient(135deg,#1a0a00,#2a1000);
+  border:1px solid rgba(255,77,28,.25);
+  border-radius:18px; padding:16px 18px;
+  display:flex; justify-content:space-between; align-items:center;
+  overflow:hidden; position:relative;
+}
+.promo-banner::before {
+  content:''; position:absolute; right:-20px; top:-20px;
+  width:120px; height:120px;
+  background:radial-gradient(circle,rgba(255,77,28,.2) 0%,transparent 70%);
+  border-radius:50%;
+}
+.promo-label { font-size:11px; color:var(--muted); margin-bottom:3px; }
+.promo-code { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; color:var(--acc); }
+.promo-desc { font-size:12px; color:var(--muted); margin-top:2px; }
+.promo-emoji { font-size:44px; position:relative; z-index:1; }
+
+.feat-scroll { display:flex; gap:14px; padding:0 18px; overflow-x:auto; margin-bottom:24px; }
+.feat-card {
+  width:210px; flex-shrink:0; border-radius:20px; overflow:hidden;
+  background:var(--card); border:1px solid var(--border);
+  cursor:pointer; transition:transform .22s, box-shadow .22s;
+}
+.feat-card:active { transform:scale(.97); }
+.feat-img { width:100%; height:125px; background-size:cover; background-position:center; position:relative; }
+.feat-badge {
+  position:absolute; top:10px; left:10px;
+  background:var(--gold); color:#000;
+  font-size:10px; font-weight:700; padding:3px 9px;
+  border-radius:20px; text-transform:uppercase; letter-spacing:.4px;
+}
+.feat-info { padding:12px 14px; }
+.feat-name { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; margin-bottom:6px; }
+.feat-meta { display:flex; justify-content:space-between; align-items:center; }
+.feat-time { font-size:11px; color:var(--muted); }
+
+.rest-list { display:flex; flex-direction:column; }
+.rest-row {
+  display:flex; gap:14px; padding:14px 18px; align-items:center;
+  cursor:pointer; transition:background .18s;
+}
+.rest-row:active { background:rgba(255,255,255,.03); }
+.rest-thumb {
+  width:74px; height:74px; border-radius:16px;
+  background-size:cover; background-position:center;
+  flex-shrink:0; border:1px solid var(--border);
+}
+.rest-info { flex:1; min-width:0; }
+.rest-name { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; margin-bottom:2px; }
+.rest-cuisine { font-size:12px; color:var(--muted); margin-bottom:7px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rest-tags { display:flex; gap:5px; flex-wrap:wrap; }
+.tag {
+  font-size:10px; padding:3px 8px; border-radius:10px;
+  border:1px solid var(--border); color:var(--muted); font-weight:500;
+}
+.tag.open { border-color:rgba(74,222,128,.35); color:var(--green); }
+
+/* ============================================================
+   PAGE: RESTAURANT
+   ============================================================ */
+#page-restaurant .rest-hero {
+  position:relative; height:220px; flex-shrink:0;
+}
+#page-restaurant .rest-hero-bg {
+  position:absolute; inset:0; background-size:cover; background-position:center;
+}
+#page-restaurant .rest-hero-grad {
+  position:absolute; inset:0;
+  background:linear-gradient(180deg,rgba(7,7,7,.3) 0%,rgba(7,7,7,.95) 100%);
+}
+#page-restaurant .rest-hero-nav {
+  position:relative; z-index:5; padding:50px 18px 0;
+  display:flex; justify-content:space-between;
+}
+#page-restaurant .rest-hero-body {
+  position:relative; z-index:5;
+  padding:12px 18px 16px;
+}
+.rest-hero-name { font-family:'Syne',sans-serif; font-size:26px; font-weight:800; margin-bottom:6px; }
+.rest-hero-stats { display:flex; gap:16px; flex-wrap:wrap; }
+.rest-stat { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:4px; }
+
+.menu-cats { display:flex; gap:8px; padding:14px 18px; overflow-x:auto; flex-shrink:0; border-bottom:1px solid var(--border); }
+.menu-cat-btn {
+  padding:7px 16px; border-radius:20px; font-size:13px; font-weight:600;
+  white-space:nowrap; cursor:pointer; transition:all .2s;
+  background:transparent; border:1px solid var(--border); color:var(--muted);
+}
+.menu-cat-btn.active { background:var(--acc); border-color:var(--acc); color:#fff; }
+
+.menu-section { padding:18px 18px 0; }
+.menu-section-title {
+  font-family:'Syne',sans-serif; font-size:16px; font-weight:700;
+  margin-bottom:14px; padding-top:4px;
+}
+.menu-item {
+  display:flex; gap:12px; padding:14px 0;
+  border-bottom:1px solid var(--border); cursor:pointer;
+  transition:background .18s; border-radius:0;
+}
+.menu-item:last-child { border-bottom:none; }
+.menu-item-img {
+  width:80px; height:80px; border-radius:14px;
+  background-size:cover; background-position:center;
+  flex-shrink:0;
+}
+.menu-item-info { flex:1; min-width:0; }
+.menu-item-name { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; margin-bottom:4px; }
+.menu-item-desc { font-size:12px; color:var(--muted); margin-bottom:8px; line-height:1.5; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.menu-item-foot { display:flex; justify-content:space-between; align-items:center; }
+.menu-item-price { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; }
+.menu-add-btn {
+  width:30px; height:30px; background:var(--acc); border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px; color:#fff; font-weight:300; transition:transform .18s;
+}
+.menu-add-btn:active { transform:scale(.88); }
+
+/* ============================================================
+   PAGE: ITEM DETAIL (modal sheet)
+   ============================================================ */
+.item-modal-img {
+  width:100%; height:240px;
+  background-size:cover; background-position:center;
+  border-radius:20px 20px 0 0;
+}
+.item-modal-body { padding:20px 20px 0; }
+.item-modal-name { font-family:'Syne',sans-serif; font-size:24px; font-weight:800; margin-bottom:8px; }
+.item-modal-desc { font-size:13px; color:var(--muted); line-height:1.6; margin-bottom:16px; }
+.item-modal-stats { display:flex; gap:0; margin-bottom:20px; }
+.item-stat {
+  flex:1; text-align:center; padding:12px 0;
+  border-right:1px solid var(--border);
+}
+.item-stat:last-child { border-right:none; }
+.item-stat-val { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:3px; }
+.item-stat-label { font-size:10px; color:var(--muted); margin-top:2px; }
+
+.opt-section { margin-bottom:18px; }
+.opt-title { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; margin-bottom:10px; }
+.opt-row { display:flex; gap:8px; flex-wrap:wrap; }
+.opt-chip {
+  padding:8px 16px; border-radius:12px;
+  border:1.5px solid var(--border); background:var(--card2);
+  font-size:13px; font-weight:500; cursor:pointer; transition:all .2s;
+}
+.opt-chip.sel { border-color:var(--acc); background:rgba(255,77,28,.12); color:var(--acc); }
+
+.addons-list { margin-bottom:18px; }
+.addon-row {
+  display:flex; align-items:center; gap:12px;
+  padding:11px 0; border-bottom:1px solid var(--border);
+}
+.addon-row:last-child { border-bottom:none; }
+.addon-emoji { font-size:22px; }
+.addon-info { flex:1; }
+.addon-name { font-size:13px; font-weight:500; }
+.addon-price { font-size:11px; color:var(--muted); }
+.addon-toggle {
+  width:24px; height:24px; border-radius:7px;
+  border:1.5px solid var(--border); background:var(--card2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:13px; cursor:pointer; transition:all .18s;
+}
+.addon-toggle.on { background:var(--acc); border-color:var(--acc); color:#fff; }
+
+.qty-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; padding:0 2px; }
+.qty-ctrl { display:flex; align-items:center; gap:18px; }
+.qty-btn {
+  width:38px; height:38px; border-radius:11px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:20px; font-weight:300; transition:all .18s;
+}
+.qty-btn.minus { background:var(--card2); border:1.5px solid var(--border); color:var(--white); }
+.qty-btn.plus { background:var(--acc); color:#fff; }
+.qty-btn:active { transform:scale(.9); }
+.qty-num { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; min-width:24px; text-align:center; }
+
+/* ============================================================
+   PAGE: CART
+   ============================================================ */
+#page-cart .page-header {
+  padding:50px 18px 16px;
+  display:flex; justify-content:space-between; align-items:flex-end;
+  flex-shrink:0; border-bottom:1px solid var(--border);
+}
+.page-title-xl { font-family:'Syne',sans-serif; font-size:26px; font-weight:800; }
+.page-subtitle { font-size:12px; color:var(--muted); margin-top:3px; }
+
+.cart-from {
+  display:flex; align-items:center; gap:10px;
+  padding:14px 18px; border-bottom:1px solid var(--border); flex-shrink:0;
+}
+.cart-from-img { width:42px; height:42px; border-radius:12px; background-size:cover; background-position:center; }
+.cart-from-name { font-size:14px; font-weight:600; }
+.cart-from-eta { font-size:11px; color:var(--muted); }
+
+.cart-item-row {
+  display:flex; gap:12px; padding:14px 18px;
+  align-items:center; border-bottom:1px solid var(--border);
+}
+.cart-item-thumb {
+  width:64px; height:64px; border-radius:14px;
+  background-size:cover; background-position:center; flex-shrink:0;
+}
+.cart-item-info { flex:1; min-width:0; }
+.cart-item-name { font-size:14px; font-weight:600; margin-bottom:2px; }
+.cart-item-mods { font-size:11px; color:var(--muted); margin-bottom:6px; }
+.cart-item-price { font-size:15px; font-weight:700; color:var(--acc); }
+.mini-qty {
+  display:flex; align-items:center; gap:10px;
+  background:var(--card2); border:1px solid var(--border); border-radius:10px; padding:5px 12px;
+}
+.mq-btn { font-size:18px; color:var(--muted); cursor:pointer; font-weight:300; transition:color .18s; }
+.mq-btn:hover { color:var(--white); }
+.mq-num { font-size:14px; font-weight:700; min-width:16px; text-align:center; }
+
+.promo-row {
+  display:flex; gap:10px; padding:14px 18px; border-bottom:1px solid var(--border); align-items:center;
+}
+.promo-row svg { width:20px; height:20px; stroke:var(--muted); flex-shrink:0; }
+.promo-row input { flex:1; background:none; border:none; outline:none; font-size:14px; }
+.promo-row input::placeholder { color:var(--muted); }
+.apply-btn-txt { font-size:13px; color:var(--acc); font-weight:700; cursor:pointer; }
+
+.bill-wrap { padding:16px 18px; }
+.bill-title { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; margin-bottom:14px; }
+.bill-row { display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px; }
+.bill-label { color:var(--muted); }
+.bill-val { font-weight:600; }
+.bill-discount { color:var(--green) !important; }
+.bill-total { border-top:1px solid var(--border); margin-top:8px; padding-top:12px; font-family:'Syne',sans-serif; font-size:16px; font-weight:700; }
+
+.delivery-row {
+  margin:0 18px 14px; padding:12px 14px;
+  background:var(--card2); border:1px solid var(--border); border-radius:14px;
+  display:flex; align-items:center; gap:10px;
+}
+.delivery-row svg { width:18px; height:18px; stroke:var(--acc); flex-shrink:0; }
+.delivery-addr { flex:1; }
+.delivery-addr-name { font-size:13px; font-weight:600; }
+.delivery-addr-line { font-size:11px; color:var(--muted); }
+.change-btn { font-size:12px; color:var(--acc); font-weight:600; }
+
+/* ============================================================
+   PAGE: ORDERS / TRACKING
+   ============================================================ */
+#page-orders .page-header {
+  padding:50px 18px 16px; flex-shrink:0; border-bottom:1px solid var(--border);
+}
+
+.order-tabs {
+  display:flex; gap:0; padding:0 18px; border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.order-tab {
+  padding:12px 18px; font-size:14px; font-weight:600;
+  color:var(--muted); cursor:pointer; position:relative;
+  transition:color .2s; border-bottom:2px solid transparent; margin-bottom:-1px;
+}
+.order-tab.active { color:var(--acc); border-bottom-color:var(--acc); }
+
+.order-card {
+  margin:16px 18px; background:var(--card);
+  border:1px solid var(--border); border-radius:20px; overflow:hidden;
+}
+.order-card-img { width:100%; height:130px; background-size:cover; background-position:center; position:relative; }
+.order-card-overlay {
+  position:absolute; inset:0;
+  background:linear-gradient(180deg,rgba(7,7,7,0) 40%,rgba(7,7,7,.9) 100%);
+}
+.order-card-status {
+  position:absolute; bottom:12px; left:14px; right:14px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.order-card-body { padding:14px 16px; }
+.order-card-name { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; margin-bottom:4px; }
+.order-card-items { font-size:12px; color:var(--muted); margin-bottom:12px; }
+.order-card-foot { display:flex; justify-content:space-between; align-items:center; }
+.order-total { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; }
+.order-date { font-size:11px; color:var(--muted); }
+
+/* Live tracking */
+.track-section { padding:16px 18px; }
+.track-map-fake {
+  width:100%; height:220px; border-radius:18px;
+  background:var(--card2); border:1px solid var(--border);
+  position:relative; overflow:hidden; margin-bottom:16px;
+}
+.map-bg-grid {
+  position:absolute; inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:36px 36px;
+}
+.map-road { position:absolute; background:rgba(255,255,255,.06); border-radius:3px; }
+.map-glow { position:absolute; border-radius:50%; }
+.map-pin-wrap { position:absolute; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.map-pin-lbl {
+  font-size:9px; font-weight:700; padding:2px 6px; border-radius:8px; white-space:nowrap;
+}
+.rider-icon { font-size:30px; animation:bounce 1.2s ease-in-out infinite alternate; }
+@keyframes bounce { from{transform:translateY(0)} to{transform:translateY(-6px)} }
+
+.progress-bar-wrap { margin-bottom:18px; }
+.progress-steps { display:flex; align-items:center; }
+.pstep { flex:1; display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; }
+.pstep::after {
+  content:''; position:absolute; top:13px; left:50%; width:100%; height:2px;
+  background:var(--border); z-index:0;
+}
+.pstep:last-child::after { display:none; }
+.pstep.done::after { background:var(--acc); }
+.pstep-dot {
+  width:26px; height:26px; border-radius:50%;
+  border:2px solid var(--border); background:var(--card2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:11px; position:relative; z-index:1;
+}
+.pstep.done .pstep-dot { background:var(--acc); border-color:var(--acc); }
+.pstep.curr .pstep-dot { border-color:var(--acc); animation:glow-ring 1.4s infinite; }
+@keyframes glow-ring { 0%,100%{box-shadow:0 0 0 0 rgba(255,77,28,.5)} 50%{box-shadow:0 0 0 6px rgba(255,77,28,.1)} }
+.pstep-label { font-size:9px; color:var(--muted); font-weight:500; text-align:center; }
+.pstep.done .pstep-label,.pstep.curr .pstep-label { color:var(--white); }
+
+.driver-card {
+  display:flex; gap:12px; align-items:center;
+  padding:14px 16px; background:var(--card2);
+  border:1px solid var(--border); border-radius:16px; margin-bottom:14px;
+}
+.driver-ava {
+  width:48px; height:48px; border-radius:50%;
+  background-size:cover; background-position:center;
+  border:2px solid var(--acc); flex-shrink:0;
+}
+.driver-name { font-size:14px; font-weight:600; margin-bottom:2px; }
+.driver-rating { font-size:11px; color:var(--gold); }
+.driver-btns { display:flex; gap:8px; margin-left:auto; }
+.driver-action-btn {
+  width:38px; height:38px; border-radius:10px;
+  border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+}
+.driver-action-btn svg { width:16px; height:16px; stroke:var(--white); }
+.driver-action-btn.call { background:rgba(74,222,128,.1); border-color:rgba(74,222,128,.3); }
+.driver-action-btn.call svg { stroke:var(--green); }
+
+.eta-card {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:16px 18px; background:linear-gradient(135deg,rgba(255,77,28,.1),rgba(255,138,0,.07));
+  border:1px solid rgba(255,77,28,.2); border-radius:16px;
+}
+.eta-time { font-family:'Syne',sans-serif; font-size:28px; font-weight:800; color:var(--acc); }
+.eta-label { font-size:11px; color:var(--muted); }
+.eta-desc { font-size:12px; color:var(--muted); margin-top:2px; }
+
+/* ============================================================
+   PAGE: PROFILE
+   ============================================================ */
+#page-profile .profile-header {
+  padding:50px 18px 24px;
+  display:flex; align-items:center; gap:16px; flex-shrink:0;
+}
+.profile-ava {
+  width:72px; height:72px; border-radius:50%;
+  background-size:cover; background-position:center;
+  border:3px solid var(--acc); box-shadow:0 0 20px rgba(255,77,28,.3);
+}
+.profile-name { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; }
+.profile-email { font-size:13px; color:var(--muted); margin-top:2px; }
+.profile-level { display:flex; align-items:center; gap:6px; margin-top:6px; }
+.level-bar-wrap { flex:1; height:5px; background:var(--card2); border-radius:3px; overflow:hidden; }
+.level-bar { height:100%; background:linear-gradient(90deg,var(--acc),var(--acc2)); border-radius:3px; }
+.level-txt { font-size:11px; color:var(--muted); }
+
+.profile-stats {
+  display:flex; margin:0 18px 20px;
+  background:var(--card); border:1px solid var(--border); border-radius:18px;
+  overflow:hidden;
+}
+.prof-stat { flex:1; padding:16px 12px; text-align:center; border-right:1px solid var(--border); }
+.prof-stat:last-child { border-right:none; }
+.prof-stat-val { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; color:var(--acc); }
+.prof-stat-label { font-size:11px; color:var(--muted); margin-top:2px; }
+
+.menu-list { padding:0 18px; }
+.menu-list-item {
+  display:flex; align-items:center; gap:14px;
+  padding:16px 0; border-bottom:1px solid var(--border);
+  cursor:pointer; transition:opacity .18s;
+}
+.menu-list-item:active { opacity:.7; }
+.menu-list-icon {
+  width:42px; height:42px; border-radius:14px;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--card2); border:1px solid var(--border);
+  font-size:20px; flex-shrink:0;
+}
+.menu-list-label { font-size:15px; font-weight:500; flex:1; }
+.menu-list-arrow { color:var(--muted); font-size:18px; }
+.menu-list-badge {
+  background:var(--acc); color:#fff;
+  font-size:11px; font-weight:700;
+  padding:2px 8px; border-radius:10px;
+}
+
+/* ============================================================
+   AUTH SCREEN
+   ============================================================ */
+#page-auth {
+  position:fixed; inset:0;
+  background:var(--bg);
+  z-index:800;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  padding:32px 24px;
+  transition:opacity .4s, transform .4s;
+}
+#page-auth.hidden { opacity:0; pointer-events:none; transform:scale(.97); }
+.auth-logo {
+  font-family:'Syne',sans-serif; font-size:42px; font-weight:800;
+  letter-spacing:-1px; margin-bottom:8px;
+}
+.auth-logo span { color:var(--acc); }
+.auth-tagline { font-size:15px; color:var(--muted); margin-bottom:40px; text-align:center; }
+.auth-food-img {
+  width:240px; height:200px; border-radius:28px;
+  background:url('https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=600&q=80') center/cover;
+  margin-bottom:36px;
+  box-shadow:0 20px 60px rgba(255,77,28,.2);
+  animation:float 4s ease-in-out infinite;
+}
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+.auth-form { width:100%; max-width:360px; }
+.form-label { font-size:12px; font-weight:600; color:var(--muted); margin-bottom:6px; letter-spacing:.5px; text-transform:uppercase; }
+.form-group { margin-bottom:14px; }
+.auth-toggle { display:flex; justify-content:center; gap:4px; margin-top:16px; font-size:13px; color:var(--muted); }
+.auth-toggle span { color:var(--acc); font-weight:600; cursor:pointer; }
+
+/* ============================================================
+   EMPTY STATES
+   ============================================================ */
+.empty-state {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:60px 32px; text-align:center; gap:12px;
+}
+.empty-emoji { font-size:56px; margin-bottom:8px; }
+.empty-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:700; }
+.empty-sub { font-size:14px; color:var(--muted); line-height:1.5; }
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+@keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+.anim-up { animation:fadeUp .35s ease both; }
+.anim-up-d1 { animation-delay:.05s; }
+.anim-up-d2 { animation-delay:.1s; }
+.anim-up-d3 { animation-delay:.15s; }
+.anim-up-d4 { animation-delay:.2s; }
+
+/* ============================================================
+   GPS PERMISSION MODAL
+   ============================================================ */
+#gps-modal {
+  position:fixed; inset:0; z-index:2000;
+  display:flex; align-items:flex-end; justify-content:center;
+  background:rgba(0,0,0,0.75); backdrop-filter:blur(6px);
+  opacity:0; pointer-events:none;
+  transition:opacity .3s;
+}
+#gps-modal.show { opacity:1; pointer-events:all; }
+#gps-sheet {
+  width:100%; max-width:430px;
+  background:var(--card);
+  border-radius:28px 28px 0 0;
+  padding:0 24px 40px;
+  border-top:1px solid var(--border2);
+  transform:translateY(100%);
+  transition:transform .38s cubic-bezier(.2,.8,.3,1);
+  box-shadow:0 -20px 60px rgba(0,0,0,.6);
+}
+#gps-modal.show #gps-sheet { transform:translateY(0); }
+.gps-handle { width:40px; height:4px; background:var(--border2); border-radius:2px; margin:14px auto 24px; }
+.gps-icon-wrap {
+  width:80px; height:80px; border-radius:24px;
+  background:linear-gradient(135deg,rgba(255,77,28,.2),rgba(255,138,0,.1));
+  border:1.5px solid rgba(255,77,28,.3);
+  display:flex; align-items:center; justify-content:center;
+  margin:0 auto 20px; font-size:40px;
+  animation:gps-pulse 2.5s ease-in-out infinite;
+}
+@keyframes gps-pulse {
+  0%,100%{ box-shadow:0 0 0 0 rgba(255,77,28,.3); }
+  50%{ box-shadow:0 0 0 16px rgba(255,77,28,.0); }
+}
+.gps-title { font-family:'Syne',sans-serif; font-size:22px; font-weight:800; text-align:center; margin-bottom:10px; }
+.gps-desc { font-size:14px; color:var(--muted); text-align:center; line-height:1.6; margin-bottom:24px; }
+.gps-perms-list { display:flex; flex-direction:column; gap:10px; margin-bottom:24px; }
+.gps-perm-item {
+  display:flex; align-items:center; gap:12px;
+  padding:12px 14px; background:var(--card2);
+  border:1px solid var(--border); border-radius:14px;
+}
+.gps-perm-icon { font-size:22px; flex-shrink:0; }
+.gps-perm-text { font-size:13px; flex:1; }
+.gps-perm-label { font-weight:600; margin-bottom:2px; }
+.gps-perm-sub { color:var(--muted); font-size:11px; }
+.gps-perm-check { width:20px; height:20px; background:rgba(74,222,128,.15); border:1.5px solid rgba(74,222,128,.4); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--green); }
+.gps-btns { display:flex; flex-direction:column; gap:10px; }
+.gps-deny { height:44px; background:var(--card2); border:1px solid var(--border); border-radius:14px; font-size:14px; font-weight:500; color:var(--muted); }
+.gps-deny:hover { color:var(--white); }
+
+/* GPS status chip variants */
+.loc-dot.locating { background:var(--gold); }
+.loc-dot.denied   { background:var(--muted); animation:none; }
+
+/* Distance badge on restaurant cards */
+.dist-badge {
+  font-size:10px; padding:2px 7px; border-radius:9px;
+  background:rgba(255,77,28,.12); color:var(--acc);
+  border:1px solid rgba(255,77,28,.2);
+  font-weight:600;
+}
+
+/* GPS locate button in hero */
+#locate-btn {
+  display:flex; align-items:center; gap:6px;
+  padding:7px 14px; border-radius:30px;
+  background:rgba(0,0,0,.55); backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.1);
+  font-size:13px; font-weight:500; color:var(--white);
+  cursor:pointer; transition:background .2s;
+}
+#locate-btn:hover { background:rgba(255,77,28,.3); border-color:rgba(255,77,28,.4); }
+#locate-btn svg { width:14px; height:14px; stroke:var(--acc); }
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="page-auth">
+  <div class="auth-logo">BITE<span>FLOW</span></div>
+  <p class="auth-tagline">Delicious food, delivered fast 🚀</p>
+  <div class="auth-food-img"></div>
+  <div class="auth-form">
+    <div id="auth-login-form">
+      <div class="form-group">
+        <div class="form-label">Email</div>
+        <input class="input-field" id="auth-email" type="email" placeholder="you@example.com" value="alex@biteflow.com">
+      </div>
+      <div class="form-group">
+        <div class="form-label">Password</div>
+        <input class="input-field" id="auth-pass" type="password" placeholder="••••••••" value="password123">
+      </div>
+      <button class="btn-primary" onclick="login()" style="margin-top:8px;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+        Sign In
+      </button>
+      <div class="auth-toggle">Don't have an account? <span onclick="showRegister()">Sign Up</span></div>
+    </div>
+    <div id="auth-register-form" style="display:none">
+      <div class="form-group">
+        <div class="form-label">Full Name</div>
+        <input class="input-field" id="reg-name" type="text" placeholder="Alex Johnson">
+      </div>
+      <div class="form-group">
+        <div class="form-label">Email</div>
+        <input class="input-field" id="reg-email" type="email" placeholder="you@example.com">
+      </div>
+      <div class="form-group">
+        <div class="form-label">Password</div>
+        <input class="input-field" id="reg-pass" type="password" placeholder="Min. 6 characters">
+      </div>
+      <button class="btn-primary" onclick="register()" style="margin-top:8px;">Create Account</button>
+      <div class="auth-toggle">Already have an account? <span onclick="showLogin()">Sign In</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none">
+
+  <!-- HOME PAGE -->
+  <div class="page active" id="page-home">
+    <div class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-topbar">
+        <button id="locate-btn" onclick="requestGPS()">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="9" opacity=".3"/></svg>
+          <span id="location-label">Downtown Houston</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="user-avatar" id="header-avatar"></div>
+      </div>
+      <div class="hero-content">
+        <div class="hero-greeting" id="hero-greeting">Good evening, Alex 👋</div>
+        <div class="hero-title">What are you<br><span>craving today?</span></div>
+      </div>
+    </div>
+
+    <div class="search-bar-wrap">
+      <div class="search-bar">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" id="search-input" placeholder="Search restaurants & dishes..." oninput="handleSearch(this.value)">
+        <button class="filter-btn" onclick="showToast('🎛️ Filters coming soon!')">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="scroll-area">
+      <!-- Categories -->
+      <div class="cats-row" id="cats-row"></div>
+
+      <!-- Promo -->
+      <div class="promo-banner">
+        <div>
+          <div class="promo-label">Limited Offer</div>
+          <div class="promo-code">BITE20</div>
+          <div class="promo-desc">20% off your first order</div>
+        </div>
+        <div class="promo-emoji">🎉</div>
+      </div>
+
+      <!-- Featured -->
+      <div class="sec-header anim-up anim-up-d1">
+        <div class="sec-title">🔥 Featured</div>
+        <span class="sec-link">See All</span>
+      </div>
+      <div class="feat-scroll anim-up anim-up-d2" id="feat-scroll"></div>
+
+      <!-- Nearby -->
+      <div class="sec-header anim-up anim-up-d3">
+        <div class="sec-title" id="nearby-title">📍 Nearby</div>
+        <span class="sec-link" onclick="showToast('🗺️ Map view coming soon!')">Map View</span>
+      </div>
+      <div class="rest-list anim-up anim-up-d4" id="rest-list"></div>
+    </div>
+  </div>
+
+  <!-- RESTAURANT PAGE -->
+  <div class="page" id="page-restaurant">
+    <div class="rest-hero">
+      <div class="rest-hero-bg" id="rest-hero-bg"></div>
+      <div class="rest-hero-grad"></div>
+      <div class="rest-hero-nav">
+        <button class="icon-btn" onclick="goBack()">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+        </button>
+        <button class="icon-btn" id="fav-btn" onclick="toggleFav()">
+          <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" id="fav-icon"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        </button>
+      </div>
+      <div class="rest-hero-body">
+        <div class="rest-hero-name" id="rest-hero-name"></div>
+        <div class="rest-hero-stats" id="rest-hero-stats"></div>
+      </div>
+    </div>
+
+    <div class="menu-cats" id="menu-cats"></div>
+
+    <div class="scroll-area" id="menu-scroll">
+      <div id="menu-sections"></div>
+    </div>
+  </div>
+
+  <!-- CART PAGE -->
+  <div class="page" id="page-cart">
+    <div class="page-header">
+      <div>
+        <div class="page-title-xl">Your Cart 🛒</div>
+        <div class="page-subtitle" id="cart-subtitle">0 items</div>
+      </div>
+      <button style="font-size:13px;color:var(--acc);font-weight:600;" onclick="clearCart()">Clear All</button>
+    </div>
+
+    <div id="cart-from-section"></div>
+
+    <div class="scroll-area" id="cart-scroll">
+      <div id="cart-items-list"></div>
+
+      <div class="promo-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        <input type="text" id="promo-input" placeholder="Promo code or voucher" value="">
+        <span class="apply-btn-txt" onclick="applyPromo()">Apply</span>
+      </div>
+
+      <div class="bill-wrap" id="bill-section"></div>
+    </div>
+
+    <div style="padding:12px 18px 0;flex-shrink:0;">
+      <div class="delivery-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <div class="delivery-addr">
+          <div class="delivery-addr-name">Deliver to Home</div>
+          <div class="delivery-addr-line">123 Main Street, Apt 4B, Houston TX</div>
+        </div>
+        <span class="change-btn" onclick="showToast('📍 Address picker coming soon!')">Change</span>
+      </div>
+      <button class="btn-primary" id="checkout-btn" onclick="placeOrder()">
+        Place Order
+      </button>
+    </div>
+  </div>
+
+  <!-- ORDERS PAGE -->
+  <div class="page" id="page-orders">
+    <div class="page-header">
+      <div class="page-title-xl">My Orders</div>
+    </div>
+    <div class="order-tabs">
+      <div class="order-tab active" onclick="switchOrderTab('active',this)">Active</div>
+      <div class="order-tab" onclick="switchOrderTab('past',this)">Past Orders</div>
+    </div>
+    <div class="scroll-area" id="orders-scroll"></div>
+  </div>
+
+  <!-- PROFILE PAGE -->
+  <div class="page" id="page-profile">
+    <div class="profile-header">
+      <div class="profile-ava" id="profile-ava"></div>
+      <div>
+        <div class="profile-name" id="profile-name">Alex Johnson</div>
+        <div class="profile-email" id="profile-email">alex@biteflow.com</div>
+        <div class="profile-level">
+          <span class="pill pill-gold" style="font-size:10px;padding:2px 8px;">Gold Member</span>
+          <div class="level-bar-wrap"><div class="level-bar" style="width:68%"></div></div>
+          <span class="level-txt">680/1000 pts</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="profile-stats">
+      <div class="prof-stat">
+        <div class="prof-stat-val" id="stat-orders">0</div>
+        <div class="prof-stat-label">Orders</div>
+      </div>
+      <div class="prof-stat">
+        <div class="prof-stat-val" id="stat-saved">$0</div>
+        <div class="prof-stat-label">Saved</div>
+      </div>
+      <div class="prof-stat">
+        <div class="prof-stat-val">⭐ 4.9</div>
+        <div class="prof-stat-label">Avg Rating</div>
+      </div>
+    </div>
+
+    <div class="scroll-area">
+      <div class="menu-list" id="profile-menu"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav id="bottom-nav">
+    <button class="nav-btn active" data-page="home" onclick="navigate('home',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span class="nav-label">Home</span>
+    </button>
+    <button class="nav-btn" data-page="restaurant" onclick="navigate('restaurant-browse',this)" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <span class="nav-label">Browse</span>
+    </button>
+    <button class="nav-btn" data-page="cart" onclick="navigate('cart',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      <div class="cart-badge" id="cart-badge" style="display:none">0</div>
+      <span class="nav-label">Cart</span>
+    </button>
+    <button class="nav-btn" data-page="orders" onclick="navigate('orders',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></svg>
+      <span class="nav-label">Orders</span>
+    </button>
+    <button class="nav-btn" data-page="profile" onclick="navigate('profile',this)">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span class="nav-label">Profile</span>
+    </button>
+  </nav>
+</div>
+
+<!-- GPS PERMISSION MODAL -->
+<div id="gps-modal">
+  <div id="gps-sheet">
+    <div class="gps-handle"></div>
+    <div class="gps-icon-wrap">📍</div>
+    <div class="gps-title">Enable Location</div>
+    <div class="gps-desc">BITEFLOW uses your location to find nearby restaurants and show accurate delivery times.</div>
+    <div class="gps-perms-list">
+      <div class="gps-perm-item">
+        <span class="gps-perm-icon">🗺️</span>
+        <div class="gps-perm-text">
+          <div class="gps-perm-label">Nearby Restaurants</div>
+          <div class="gps-perm-sub">Sort restaurants by distance from you</div>
+        </div>
+        <div class="gps-perm-check">✓</div>
+      </div>
+      <div class="gps-perm-item">
+        <span class="gps-perm-icon">🛵</span>
+        <div class="gps-perm-text">
+          <div class="gps-perm-label">Accurate Delivery Time</div>
+          <div class="gps-perm-sub">Real ETA based on your actual distance</div>
+        </div>
+        <div class="gps-perm-check">✓</div>
+      </div>
+      <div class="gps-perm-item">
+        <span class="gps-perm-icon">🔒</span>
+        <div class="gps-perm-text">
+          <div class="gps-perm-label">Privacy Protected</div>
+          <div class="gps-perm-sub">Location is only used while the app is open</div>
+        </div>
+        <div class="gps-perm-check">✓</div>
+      </div>
+    </div>
+    <div class="gps-btns">
+      <button class="btn-primary" onclick="grantGPS()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        Allow Location Access
+      </button>
+      <button class="gps-deny" onclick="denyGPS()">Not Now</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast">
+  <span id="toast-text">Hello</span>
+</div>
+
+<!-- MODAL OVERLAY -->
+<div id="modal-overlay" onclick="closeModal()"></div>
+<div id="modal-sheet" id="modal-sheet"></div>
+
+<script>
+/* ============================================================
+   IN-MEMORY DATABASE (Backend simulation)
+   ============================================================ */
+const DB = {
+  users: [
+    { id:1, name:'Alex Johnson', email:'alex@biteflow.com', password:'password123', avatar:'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80', points:680 }
+  ],
+  restaurants: [
+    {
+      id:1, name:'Smash & Melt Co.', cuisine:'American · Burgers · Fries',
+      img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&q=80',
+      rating:4.9, reviews:2400, time:'18–25', delivery:1.99, minOrder:8,
+      lat:29.7580, lng:-95.3677, address:'412 Main St, Houston TX',
+      featured:true, badge:'Free Delivery', open:true,
+      menu:[
+        { cat:'Burgers', items:[
+          { id:101, name:'Classic Smash Burger', desc:'Single smashed beef patty, American cheese, pickles, special sauce on a brioche bun.', price:9.99, img:'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=400&q=80', cal:520, rating:4.8 },
+          { id:102, name:'Double Stack Deluxe', desc:'Two smashed patties, double cheese, caramelized onions, house special sauce.', price:13.99, img:'https://images.unsplash.com/photo-1550547660-d9450f859349?w=400&q=80', cal:750, rating:4.9 },
+          { id:103, name:'Mushroom Swiss Melt', desc:'Sautéed mushrooms, Swiss cheese, garlic aioli, arugula on sourdough.', price:12.49, img:'https://images.unsplash.com/photo-1553979459-d2229ba7433a?w=400&q=80', cal:620, rating:4.7 },
+        ]},
+        { cat:'Sides & Fries', items:[
+          { id:104, name:'Loaded Cheese Fries', desc:'Crispy fries topped with cheddar sauce, bacon bits, jalapeños and sour cream.', price:6.99, img:'https://images.unsplash.com/photo-1630384060421-cb20d0e0649d?w=400&q=80', cal:480, rating:4.8 },
+          { id:105, name:'Onion Rings', desc:'Hand-battered thick-cut onion rings, served with ranch.', price:4.99, img:'https://images.unsplash.com/photo-1621857093087-7baa4f89f05e?w=400&q=80', cal:380, rating:4.6 },
+        ]},
+        { cat:'Drinks & Shakes', items:[
+          { id:106, name:'Vanilla Milkshake', desc:'Thick and creamy vanilla bean milkshake, topped with whipped cream.', price:4.50, img:'https://images.unsplash.com/photo-1551024709-8f23befc6f87?w=400&q=80', cal:480, rating:4.7 },
+          { id:107, name:'Oreo Shake', desc:'Crushed Oreos blended with ice cream, milk, topped with crumble.', price:5.50, img:'https://images.unsplash.com/photo-1553361371-9b22f78e8b1d?w=400&q=80', cal:600, rating:4.9 },
+        ]},
+      ]
+    },
+    {
+      id:2, name:'Napoli Underground', cuisine:'Italian · Pizza · Pasta',
+      img:'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=800&q=80',
+      rating:4.7, reviews:1800, time:'30–40', delivery:0.99, minOrder:12,
+      lat:29.7604, lng:-95.3698, address:'788 Travis St, Houston TX',
+      featured:true, open:true,
+      menu:[
+        { cat:'Pizzas', items:[
+          { id:201, name:'Margherita Classica', desc:'San Marzano tomatoes, fresh mozzarella, basil, extra-virgin olive oil.', price:14.99, img:'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&q=80', cal:720, rating:4.8 },
+          { id:202, name:'Diavola Spicy', desc:'Spicy salami, chili oil, mozzarella, tomato sauce, fresh basil.', price:16.99, img:'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=400&q=80', cal:820, rating:4.7 },
+          { id:203, name:'Truffle Funghi', desc:'Wild mushrooms, truffle oil, mozzarella, parmesan, thyme.', price:18.99, img:'https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?w=400&q=80', cal:680, rating:4.9 },
+        ]},
+        { cat:'Pasta', items:[
+          { id:204, name:'Spaghetti Carbonara', desc:'Guanciale, egg yolk, pecorino romano, black pepper.', price:15.99, img:'https://images.unsplash.com/photo-1612874742237-6526221588e3?w=400&q=80', cal:640, rating:4.8 },
+          { id:205, name:'Penne Arrabbiata', desc:'Spicy tomato sauce, garlic, red chili, fresh parsley, parmesan.', price:12.99, img:'https://images.unsplash.com/photo-1563379926898-05f4575a45d8?w=400&q=80', cal:560, rating:4.6 },
+        ]},
+      ]
+    },
+    {
+      id:3, name:'Bōtan Noodle Bar', cuisine:'Japanese · Ramen · Sushi',
+      img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=800&q=80',
+      rating:4.8, reviews:980, time:'22–30', delivery:0, minOrder:10,
+      lat:29.7530, lng:-95.3620, address:'1020 Polk St, Houston TX',
+      featured:true, badge:'Free Delivery', open:true,
+      menu:[
+        { cat:'Ramen', items:[
+          { id:301, name:'Tonkotsu Rich Ramen', desc:'Creamy pork bone broth, chashu pork, soft egg, nori, bamboo shoots.', price:16.99, img:'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=400&q=80', cal:720, rating:4.9 },
+          { id:302, name:'Spicy Miso Ramen', desc:'Red miso broth, spicy paste, corn, butter, ground pork, green onion.', price:15.99, img:'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=400&q=80', cal:680, rating:4.8 },
+        ]},
+        { cat:'Sushi Rolls', items:[
+          { id:303, name:'Dragon Roll', desc:'Shrimp tempura inside, avocado on top, eel sauce, tobiko.', price:14.99, img:'https://images.unsplash.com/photo-1617196034183-421b4040ed20?w=400&q=80', cal:420, rating:4.8 },
+          { id:304, name:'Spicy Tuna Roll', desc:'Fresh tuna, spicy mayo, cucumber, sesame seeds.', price:12.99, img:'https://images.unsplash.com/photo-1617196034099-bddde5e6f3d0?w=400&q=80', cal:380, rating:4.7 },
+        ]},
+      ]
+    },
+    {
+      id:4, name:'Miso Hungry', cuisine:'Japanese · Pan-Asian',
+      img:'https://images.unsplash.com/photo-1617196033898-0f77c62e15ac?w=800&q=80',
+      rating:4.6, reviews:760, time:'25–35', delivery:0, minOrder:8,
+      lat:29.7490, lng:-95.3730, address:'330 Bagby St, Houston TX',
+      featured:false, open:true,
+      menu:[
+        { cat:'Bowls', items:[
+          { id:401, name:'Teriyaki Chicken Bowl', desc:'Grilled chicken, teriyaki glaze, steamed rice, edamame, pickled ginger.', price:13.99, img:'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=400&q=80', cal:580, rating:4.7 },
+          { id:402, name:'Salmon Poke Bowl', desc:'Fresh salmon, sushi rice, avocado, cucumber, sesame, ponzu.', price:15.99, img:'https://images.unsplash.com/photo-1565557623262-b51c2513a641?w=400&q=80', cal:520, rating:4.8 },
+        ]},
+      ]
+    },
+    {
+      id:5, name:'The Crust Theory', cuisine:'American · Gourmet Burgers',
+      img:'https://images.unsplash.com/photo-1550547660-d9450f859349?w=800&q=80',
+      rating:4.8, reviews:1200, time:'20–28', delivery:1.99, minOrder:10,
+      lat:29.7650, lng:-95.3580, address:'2201 Lamar St, Houston TX',
+      featured:false, open:true,
+      menu:[
+        { cat:'Signature Burgers', items:[
+          { id:501, name:'Black Truffle Burger', desc:'Wagyu beef, black truffle mayo, brie cheese, arugula, brioche.', price:18.99, img:'https://images.unsplash.com/photo-1586816001966-79b736744398?w=400&q=80', cal:780, rating:4.9 },
+          { id:502, name:'BBQ Bacon Beast', desc:'Double patty, thick-cut bacon, BBQ sauce, cheddar, crispy onions.', price:15.99, img:'https://images.unsplash.com/photo-1553979459-d2229ba7433a?w=400&q=80', cal:860, rating:4.8 },
+        ]},
+      ]
+    },
+    {
+      id:6, name:'Slice District', cuisine:'Italian · Thin Crust Pizza',
+      img:'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=800&q=80',
+      rating:4.5, reviews:920, time:'28–38', delivery:0.99, minOrder:11,
+      lat:29.7700, lng:-95.3650, address:'580 Dallas St, Houston TX',
+      featured:false, open:false,
+      menu:[
+        { cat:'Classic Pizzas', items:[
+          { id:601, name:'Pepperoni Classic', desc:'Classic pepperoni, tomato sauce, mozzarella, oregano.', price:13.99, img:'https://images.unsplash.com/photo-1534308983496-4fabb1a015ee?w=400&q=80', cal:640, rating:4.6 },
+        ]},
+      ]
+    }
+  ],
+  categories: [
+    { id:'all', name:'All', emoji:'🍽️' },
+    { id:'burgers', name:'Burgers', emoji:'🍔' },
+    { id:'pizza', name:'Pizza', emoji:'🍕' },
+    { id:'ramen', name:'Ramen', emoji:'🍜' },
+    { id:'sushi', name:'Sushi', emoji:'🍣' },
+    { id:'bowls', name:'Bowls', emoji:'🥗' },
+    { id:'drinks', name:'Drinks', emoji:'🥤' },
+  ],
+  promoCodes: {
+    'BITE20': { discount: 0.20, type:'percent', label:'20% off' },
+    'SAVE5':  { discount: 5.00, type:'fixed',   label:'$5.00 off' },
+    'FREE':   { discount: 999, type:'delivery',  label:'Free delivery' },
+  }
+};
+
+/* ============================================================
+   APP STATE
+   ============================================================ */
+let state = {
+  user: null,
+  currentPage: 'home',
+  prevPage: 'home',
+  selectedRestaurant: null,
+  activeCategory: 'all',
+  cart: [],
+  promoApplied: null,
+  orders: [],
+  favorites: [],
+  orderTracking: null,
+  trackInterval: null,
+  // GPS
+  gpsStatus: 'idle',   // idle | requesting | granted | denied | unavailable
+  userLat: null,
+  userLng: null,
+  userAddress: 'Downtown Houston',
+};
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+function login() {
+  const email = document.getElementById('auth-email').value.trim();
+  const pass  = document.getElementById('auth-pass').value.trim();
+  const user  = DB.users.find(u => u.email === email && u.password === pass);
+  if (!user) { showToast('❌ Invalid email or password'); return; }
+  state.user = user;
+  initApp();
+}
+
+function register() {
+  const name  = document.getElementById('reg-name').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const pass  = document.getElementById('reg-pass').value.trim();
+  if (!name || !email || pass.length < 6) { showToast('❌ Please fill all fields (min 6 char password)'); return; }
+  if (DB.users.find(u => u.email === email)) { showToast('❌ Email already registered'); return; }
+  const user = { id: DB.users.length + 1, name, email, password: pass,
+    avatar:'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80', points: 0 };
+  DB.users.push(user);
+  state.user = user;
+  initApp();
+}
+
+function showRegister() { document.getElementById('auth-login-form').style.display='none'; document.getElementById('auth-register-form').style.display=''; }
+function showLogin()    { document.getElementById('auth-register-form').style.display='none'; document.getElementById('auth-login-form').style.display=''; }
+
+function initApp() {
+  document.getElementById('page-auth').classList.add('hidden');
+  setTimeout(() => { document.getElementById('page-auth').style.display='none'; document.getElementById('app').style.display='flex'; }, 400);
+  renderHome();
+  renderProfile();
+  updateGreeting();
+  // Prompt for GPS after short delay so app is visible first
+  setTimeout(() => requestGPS(), 700);
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function navigate(page, btn) {
+  const pageMap = { home:'page-home', cart:'page-cart', orders:'page-orders', profile:'page-profile' };
+  const target = pageMap[page];
+  if (!target) return;
+
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+  document.getElementById(target).classList.add('active');
+  if (btn) btn.classList.add('active');
+
+  state.prevPage = state.currentPage;
+  state.currentPage = page;
+
+  if (page === 'cart')    renderCart();
+  if (page === 'orders')  renderOrders('active');
+  if (page === 'profile') renderProfile();
+}
+
+function openRestaurant(restId) {
+  const rest = DB.restaurants.find(r => r.id === restId);
+  if (!rest) return;
+  state.selectedRestaurant = rest;
+  renderRestaurantPage(rest);
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-restaurant').classList.add('active');
+  state.prevPage = state.currentPage;
+  state.currentPage = 'restaurant';
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+}
+
+function goBack() {
+  const pageMap = { home:'page-home', cart:'page-cart', orders:'page-orders', profile:'page-profile' };
+  const target = pageMap[state.prevPage] || 'page-home';
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(target).classList.add('active');
+  const navBtn = document.querySelector(`.nav-btn[data-page="${state.prevPage}"]`);
+  if (navBtn) navBtn.classList.add('active');
+  else document.querySelector('.nav-btn[data-page="home"]').classList.add('active');
+  state.currentPage = state.prevPage;
+}
+
+/* ============================================================
+   HOME PAGE
+   ============================================================ */
+function updateGreeting() {
+  const h = new Date().getHours();
+  const greet = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  const name = state.user?.name?.split(' ')[0] || 'Friend';
+  document.getElementById('hero-greeting').textContent = `${greet}, ${name} 👋`;
+  document.getElementById('header-avatar').style.backgroundImage = `url('${state.user?.avatar}')`;
+  document.getElementById('profile-ava').style.backgroundImage = `url('${state.user?.avatar}')`;
+}
+
+function renderHome() {
+  renderCategories();
+  renderFeatured();
+  const sorted = sortByDistance(DB.restaurants);
+  renderRestaurantList(sorted);
+}
+
+function renderCategories() {
+  const el = document.getElementById('cats-row');
+  el.innerHTML = DB.categories.map(c => `
+    <div class="cat-chip ${c.id === state.activeCategory ? 'active' : ''}" onclick="filterCategory('${c.id}')">
+      <div class="cat-icon">${c.emoji}</div>
+      <span class="cat-name">${c.name}</span>
+    </div>
+  `).join('');
+}
+
+function filterCategory(id) {
+  state.activeCategory = id;
+  renderCategories();
+  let filtered = DB.restaurants;
+  if (id !== 'all') {
+    const map = { burgers:['burgers','american'], pizza:['pizza','italian'], ramen:['ramen','japanese'], sushi:['sushi'], bowls:['bowls'], drinks:[] };
+    const kws = map[id] || [];
+    filtered = DB.restaurants.filter(r => kws.some(k => r.cuisine.toLowerCase().includes(k)));
+  }
+  renderRestaurantList(sortByDistance(filtered));
+  document.getElementById('nearby-title').textContent = id === 'all' ? '📍 Nearby' : `📍 ${DB.categories.find(c=>c.id===id)?.name || 'Results'}`;
+}
+
+function handleSearch(q) {
+  if (!q.trim()) { renderRestaurantList(DB.restaurants); return; }
+  const lq = q.toLowerCase();
+  const filtered = DB.restaurants.filter(r =>
+    r.name.toLowerCase().includes(lq) || r.cuisine.toLowerCase().includes(lq) ||
+    r.menu.some(s => s.items.some(i => i.name.toLowerCase().includes(lq)))
+  );
+  renderRestaurantList(filtered);
+}
+
+function renderFeatured() {
+  const el = document.getElementById('feat-scroll');
+  const featured = DB.restaurants.filter(r => r.featured);
+  el.innerHTML = featured.map(r => `
+    <div class="feat-card" onclick="openRestaurant(${r.id})">
+      <div class="feat-img" style="background-image:url('${r.img}')">
+        ${r.badge ? `<div class="feat-badge">${r.badge}</div>` : ''}
+      </div>
+      <div class="feat-info">
+        <div class="feat-name">${r.name}</div>
+        <div class="feat-meta">
+          <div class="rating">⭐ ${r.rating} <span style="color:var(--muted);font-weight:400">(${(r.reviews/1000).toFixed(1)}k)</span></div>
+          <div class="feat-time">🕐 ${r.time} min</div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderRestaurantList(rests) {
+  const el = document.getElementById('rest-list');
+  if (!rests.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-emoji">🔍</div><div class="empty-title">No results found</div><div class="empty-sub">Try searching something else</div></div>`;
+    return;
+  }
+  el.innerHTML = rests.map(r => {
+    const dist = getDistanceKm(r);
+    const distTag = dist !== null ? `<span class="tag dist-badge">📍 ${dist < 1 ? (dist*1000).toFixed(0)+'m' : dist.toFixed(1)+'km'}</span>` : '';
+    return `
+      <div class="rest-row" onclick="openRestaurant(${r.id})">
+        <div class="rest-thumb" style="background-image:url('${r.img}')"></div>
+        <div class="rest-info">
+          <div class="rest-name">${r.name}</div>
+          <div class="rest-cuisine">${r.cuisine}</div>
+          <div class="rest-tags">
+            <span class="tag ${r.open?'open':''}">● ${r.open?'Open':'Closed'}</span>
+            <span class="tag">⭐ ${r.rating}</span>
+            <span class="tag">🕐 ${r.time}m</span>
+            ${distTag}
+            <span class="tag">${r.delivery > 0 ? '$'+r.delivery.toFixed(2)+' del.' : 'Free del.'}</span>
+          </div>
+        </div>
+        <span style="color:var(--muted);font-size:20px">›</span>
+      </div>
+      <div class="divider"></div>
+    `;
+  }).join('');
+}
+
+/* ============================================================
+   RESTAURANT PAGE
+   ============================================================ */
+function renderRestaurantPage(rest) {
+  document.getElementById('rest-hero-bg').style.backgroundImage = `url('${rest.img}')`;
+  document.getElementById('rest-hero-name').textContent = rest.name;
+  const dist = getDistanceKm(rest);
+  const distStr = dist !== null ? `📍 ${dist < 1 ? (dist*1000).toFixed(0)+'m away' : dist.toFixed(1)+'km away'}` : `📍 ${rest.address}`;
+  document.getElementById('rest-hero-stats').innerHTML = `
+    <div class="rest-stat">⭐ ${rest.rating} (${rest.reviews.toLocaleString()} reviews)</div>
+    <div class="rest-stat">🕐 ${rest.time} min</div>
+    <div class="rest-stat">${rest.delivery > 0 ? '🛵 $'+rest.delivery.toFixed(2)+' delivery' : '🛵 Free delivery'}</div>
+    <div class="rest-stat">${distStr}</div>
+  `;
+
+  // Fav icon
+  const isFav = state.favorites.includes(rest.id);
+  const fi = document.getElementById('fav-icon');
+  fi.style.stroke = isFav ? 'var(--acc)' : 'var(--white)';
+  fi.style.fill   = isFav ? 'var(--acc)' : 'none';
+
+  // Menu categories
+  const catsEl = document.getElementById('menu-cats');
+  catsEl.innerHTML = rest.menu.map((s,i) => `
+    <button class="menu-cat-btn ${i===0?'active':''}" onclick="scrollToMenuSection('${s.cat}',this)">${s.cat}</button>
+  `).join('');
+
+  // Menu items
+  const menuEl = document.getElementById('menu-sections');
+  menuEl.innerHTML = rest.menu.map(s => `
+    <div class="menu-section" id="ms-${s.cat.replace(/\s/g,'_')}">
+      <div class="menu-section-title">${s.cat}</div>
+      ${s.items.map(item => `
+        <div class="menu-item" onclick="openItemModal(${rest.id},${item.id})">
+          <div class="menu-item-img" style="background-image:url('${item.img}')"></div>
+          <div class="menu-item-info">
+            <div class="menu-item-name">${item.name}</div>
+            <div class="menu-item-desc">${item.desc}</div>
+            <div class="menu-item-foot">
+              <div class="menu-item-price">$${item.price.toFixed(2)}</div>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span style="font-size:11px;color:var(--muted)">⭐ ${item.rating}</span>
+                <div class="menu-add-btn" onclick="event.stopPropagation();quickAddToCart(${rest.id},${item.id})">+</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+
+  document.getElementById('menu-scroll').scrollTop = 0;
+}
+
+function scrollToMenuSection(cat, btn) {
+  document.querySelectorAll('.menu-cat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const el = document.getElementById('ms-'+cat.replace(/\s/g,'_'));
+  if (el) el.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function toggleFav() {
+  const id = state.selectedRestaurant?.id;
+  if (!id) return;
+  const idx = state.favorites.indexOf(id);
+  if (idx > -1) { state.favorites.splice(idx,1); showToast('💔 Removed from favorites'); }
+  else { state.favorites.push(id); showToast('❤️ Added to favorites!'); }
+  const isFav = state.favorites.includes(id);
+  const fi = document.getElementById('fav-icon');
+  fi.style.stroke = isFav ? 'var(--acc)' : 'var(--white)';
+  fi.style.fill   = isFav ? 'var(--acc)' : 'none';
+}
+
+/* ============================================================
+   ITEM MODAL
+   ============================================================ */
+let modalState = { qty:1, addons:[], size:'Regular', item:null, rest:null };
+
+const ADDON_DEFAULTS = [
+  { id:'a1', emoji:'🥓', name:'Extra Bacon',  price:1.50 },
+  { id:'a2', emoji:'🥚', name:'Fried Egg',    price:1.00 },
+  { id:'a3', emoji:'🧀', name:'Extra Cheese', price:0.75 },
+  { id:'a4', emoji:'🌶️', name:'Jalapeños',    price:0.50 },
+];
+const SIZES = ['Small','Regular','Large'];
+
+function openItemModal(restId, itemId) {
+  const rest = DB.restaurants.find(r => r.id === restId);
+  const item = rest?.menu.flatMap(s=>s.items).find(i => i.id === itemId);
+  if (!rest || !item) return;
+
+  modalState = { qty:1, addons:[], size:'Regular', item, rest };
+
+  const sheet = document.getElementById('modal-sheet');
+  sheet.innerHTML = `
+    <div class="item-modal-img" style="background-image:url('${item.img}')"></div>
+    <div class="item-modal-body">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
+        <span class="pill pill-acc">🔥 ${item.rating >= 4.8 ? 'Best Seller' : 'Popular'}</span>
+        <span style="font-family:'Syne',sans-serif;font-size:22px;font-weight:800;color:var(--acc)">$${item.price.toFixed(2)}</span>
+      </div>
+      <div class="item-modal-name">${item.name}</div>
+      <div class="item-modal-desc">${item.desc}</div>
+      <div class="item-modal-stats" style="border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-bottom:18px">
+        <div class="item-stat"><div class="item-stat-val gold">⭐ ${item.rating}</div><div class="item-stat-label">Rating</div></div>
+        <div class="item-stat"><div class="item-stat-val">🕐 ${rest.time.split('–')[0]}</div><div class="item-stat-label">Min ETA</div></div>
+        <div class="item-stat"><div class="item-stat-val">🔥 ${item.cal}</div><div class="item-stat-label">Calories</div></div>
+      </div>
+
+      <div class="opt-section">
+        <div class="opt-title">Size</div>
+        <div class="opt-row" id="size-opts">
+          ${SIZES.map(s=>`<div class="opt-chip ${s==='Regular'?'sel':''}" onclick="selectSize('${s}',this)">${s}</div>`).join('')}
+        </div>
+      </div>
+
+      <div class="opt-section addons-list">
+        <div class="opt-title">Add-ons</div>
+        ${ADDON_DEFAULTS.map(a => `
+          <div class="addon-row">
+            <span class="addon-emoji">${a.emoji}</span>
+            <div class="addon-info">
+              <div class="addon-name">${a.name}</div>
+              <div class="addon-price">+$${a.price.toFixed(2)}</div>
+            </div>
+            <div class="addon-toggle" id="toggle-${a.id}" onclick="toggleAddon('${a.id}',${a.price})">+</div>
+          </div>
+        `).join('')}
+      </div>
+
+      <div class="qty-row">
+        <span style="font-size:14px;color:var(--muted)">Quantity</span>
+        <div class="qty-ctrl">
+          <button class="qty-btn minus" onclick="changeQty(-1)">−</button>
+          <div class="qty-num" id="qty-display">1</div>
+          <button class="qty-btn plus" onclick="changeQty(1)">+</button>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="modal-add-btn" onclick="addToCartFromModal()">
+        Add to Cart — <span id="modal-price">$${item.price.toFixed(2)}</span>
+      </button>
+    </div>
+  `;
+
+  document.getElementById('modal-overlay').classList.add('show');
+  sheet.classList.add('show');
+}
+
+function selectSize(s, el) {
+  modalState.size = s;
+  document.querySelectorAll('#size-opts .opt-chip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function toggleAddon(id, price) {
+  const idx = modalState.addons.findIndex(a => a.id === id);
+  const el = document.getElementById('toggle-'+id);
+  if (idx > -1) { modalState.addons.splice(idx,1); el.textContent='+'; el.classList.remove('on'); }
+  else { modalState.addons.push({ id, price }); el.textContent='✓'; el.classList.add('on'); }
+  updateModalPrice();
+}
+
+function changeQty(d) {
+  modalState.qty = Math.max(1, modalState.qty + d);
+  document.getElementById('qty-display').textContent = modalState.qty;
+  updateModalPrice();
+}
+
+function updateModalPrice() {
+  const base = modalState.item.price;
+  const addonTotal = modalState.addons.reduce((s,a) => s+a.price, 0);
+  const total = (base + addonTotal) * modalState.qty;
+  document.getElementById('modal-price').textContent = '$'+total.toFixed(2);
+}
+
+function addToCartFromModal() {
+  const { item, rest, qty, addons, size } = modalState;
+  // If cart has items from different restaurant, warn
+  if (state.cart.length > 0 && state.cart[0].restId !== rest.id) {
+    if (!confirm(`Your cart has items from ${state.cart[0].restName}. Clear it and add from ${rest.name}?`)) return;
+    state.cart = [];
+  }
+  const existing = state.cart.find(c => c.item.id === item.id && c.size === size);
+  if (existing) { existing.qty += qty; }
+  else { state.cart.push({ item, restId:rest.id, restName:rest.name, qty, addons:[...addons], size }); }
+  closeModal();
+  updateCartBadge();
+  showToast(`🛒 ${item.name} added to cart!`);
+}
+
+function quickAddToCart(restId, itemId) {
+  const rest = DB.restaurants.find(r => r.id === restId);
+  const item = rest?.menu.flatMap(s=>s.items).find(i => i.id === itemId);
+  if (!rest || !item) return;
+  if (state.cart.length > 0 && state.cart[0].restId !== restId) {
+    showToast('⚠️ Clear cart first to add from new restaurant'); return;
+  }
+  const existing = state.cart.find(c => c.item.id === item.id && c.size === 'Regular');
+  if (existing) existing.qty += 1;
+  else state.cart.push({ item, restId, restName:rest.name, qty:1, addons:[], size:'Regular' });
+  updateCartBadge();
+  showToast(`🛒 ${item.name} added!`);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+  document.getElementById('modal-sheet').classList.remove('show');
+}
+
+/* ============================================================
+   CART
+   ============================================================ */
+function updateCartBadge() {
+  const total = state.cart.reduce((s,c) => s+c.qty, 0);
+  const badge = document.getElementById('cart-badge');
+  badge.textContent = total;
+  badge.style.display = total > 0 ? 'flex' : 'none';
+}
+
+function renderCart() {
+  const subtitle = document.getElementById('cart-subtitle');
+  const fromSec  = document.getElementById('cart-from-section');
+  const itemsList = document.getElementById('cart-items-list');
+  const billSec  = document.getElementById('bill-section');
+  const checkBtn = document.getElementById('checkout-btn');
+
+  if (!state.cart.length) {
+    subtitle.textContent = '0 items';
+    fromSec.innerHTML = '';
+    itemsList.innerHTML = `<div class="empty-state"><div class="empty-emoji">🛒</div><div class="empty-title">Your cart is empty</div><div class="empty-sub">Add some delicious food from our restaurants</div><button class="btn-primary" style="margin-top:16px;width:auto;padding:0 28px" onclick="navigate('home',document.querySelector('[data-page=home]'))">Browse Restaurants</button></div>`;
+    billSec.innerHTML = '';
+    checkBtn.disabled = true;
+    return;
+  }
+  checkBtn.disabled = false;
+
+  const total = state.cart.reduce((s,c) => s+c.qty, 0);
+  subtitle.textContent = `${total} item${total>1?'s':''} • ${state.cart[0].restName}`;
+
+  const rest = DB.restaurants.find(r => r.id === state.cart[0].restId);
+  fromSec.innerHTML = `
+    <div class="cart-from">
+      <div class="cart-from-img" style="background-image:url('${rest?.img||''}')"></div>
+      <div>
+        <div class="cart-from-name">${state.cart[0].restName}</div>
+        <div class="cart-from-eta">🕐 ${rest?.time||'—'} min · ${rest?.delivery===0 ? 'Free delivery' : `$${rest?.delivery?.toFixed(2)} delivery`}</div>
+      </div>
+    </div>
+  `;
+
+  itemsList.innerHTML = state.cart.map((c,idx) => {
+    const addonPrice = c.addons.reduce((s,a)=>s+a.price,0);
+    const lineTotal = (c.item.price + addonPrice) * c.qty;
+    return `
+      <div class="cart-item-row">
+        <div class="cart-item-thumb" style="background-image:url('${c.item.img}')"></div>
+        <div class="cart-item-info">
+          <div class="cart-item-name">${c.item.name}</div>
+          <div class="cart-item-mods">${c.size}${c.addons.length ? ' · +extras' : ''}</div>
+          <div class="cart-item-price">$${lineTotal.toFixed(2)}</div>
+        </div>
+        <div class="mini-qty">
+          <span class="mq-btn" onclick="changeCartQty(${idx},-1)">−</span>
+          <span class="mq-num">${c.qty}</span>
+          <span class="mq-btn" style="color:var(--acc)" onclick="changeCartQty(${idx},1)">+</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderBill(billSec, rest);
+}
+
+function changeCartQty(idx, d) {
+  state.cart[idx].qty = Math.max(0, state.cart[idx].qty + d);
+  if (state.cart[idx].qty === 0) state.cart.splice(idx,1);
+  updateCartBadge();
+  renderCart();
+}
+
+function clearCart() {
+  if (!state.cart.length) return;
+  state.cart = [];
+  state.promoApplied = null;
+  updateCartBadge();
+  renderCart();
+  showToast('🗑️ Cart cleared');
+}
+
+function applyPromo() {
+  const code = document.getElementById('promo-input').value.trim().toUpperCase();
+  const promo = DB.promoCodes[code];
+  if (!promo) { showToast('❌ Invalid promo code'); return; }
+  state.promoApplied = { code, ...promo };
+  showToast(`🎉 Promo applied: ${promo.label}`);
+  renderCart();
+}
+
+function renderBill(el, rest) {
+  const subtotal = state.cart.reduce((s,c) => {
+    const ap = c.addons.reduce((a,x)=>a+x.price,0);
+    return s + (c.item.price + ap) * c.qty;
+  }, 0);
+  const delivery = rest?.delivery || 0;
+  const platform = 0.50;
+  let discount = 0;
+  let deliveryFinal = delivery;
+
+  if (state.promoApplied) {
+    if (state.promoApplied.type === 'percent') discount = subtotal * state.promoApplied.discount;
+    else if (state.promoApplied.type === 'fixed') discount = state.promoApplied.discount;
+    else if (state.promoApplied.type === 'delivery') { deliveryFinal = 0; discount = delivery; }
+  }
+
+  const total = Math.max(0, subtotal + deliveryFinal + platform - (state.promoApplied?.type!=='delivery'?discount:0));
+
+  const checkBtn = document.getElementById('checkout-btn');
+  checkBtn.innerHTML = `Place Order · $${total.toFixed(2)} →`;
+
+  el.innerHTML = `
+    <div class="bill-title">Bill Summary</div>
+    <div class="bill-row"><span class="bill-label">Subtotal</span><span class="bill-val">$${subtotal.toFixed(2)}</span></div>
+    <div class="bill-row"><span class="bill-label">Delivery fee</span><span class="bill-val">$${deliveryFinal.toFixed(2)}</span></div>
+    <div class="bill-row"><span class="bill-label">Platform fee</span><span class="bill-val">$${platform.toFixed(2)}</span></div>
+    ${state.promoApplied ? `<div class="bill-row"><span class="bill-label">Promo (${state.promoApplied.code})</span><span class="bill-val bill-discount">−$${discount.toFixed(2)}</span></div>` : ''}
+    <div class="bill-row bill-total"><span>Total</span><span class="bill-val">$${total.toFixed(2)}</span></div>
+  `;
+}
+
+/* ============================================================
+   ORDER PLACEMENT & TRACKING
+   ============================================================ */
+function placeOrder() {
+  if (!state.cart.length) return;
+  const rest = DB.restaurants.find(r => r.id === state.cart[0].restId);
+  const subtotal = state.cart.reduce((s,c) => {
+    const ap = c.addons.reduce((a,x)=>a+x.price,0);
+    return s + (c.item.price + ap) * c.qty;
+  }, 0);
+  const order = {
+    id: 'BF-' + String(Math.floor(Math.random()*90000)+10000),
+    restId: rest.id,
+    restName: rest.name,
+    restImg: rest.img,
+    items: [...state.cart],
+    total: subtotal + (rest.delivery||0) + 0.5,
+    status: 'confirmed',
+    step: 0,
+    placedAt: new Date(),
+    eta: Math.floor(Math.random()*10)+15,
+    driver: { name:'Marcus D.', rating:4.97, avatar:'https://images.unsplash.com/photo-1527980965255-d3b416303d12?w=200&q=80' }
+  };
+  state.orders.unshift(order);
+  state.orderTracking = order;
+  state.cart = [];
+  state.promoApplied = null;
+  updateCartBadge();
+  showToast('🎉 Order placed! Tracking now...');
+  // Start auto-advancing order status
+  let step = 0;
+  if (state.trackInterval) clearInterval(state.trackInterval);
+  state.trackInterval = setInterval(() => {
+    step++;
+    order.step = step;
+    if (step >= 3) { order.status = 'delivered'; clearInterval(state.trackInterval); showToast('🏠 Order delivered! Enjoy your meal!'); }
+    if (state.currentPage === 'orders') renderOrders('active');
+  }, 8000);
+  navigate('orders', document.querySelector('.nav-btn[data-page="orders"]'));
+  renderOrders('active');
+  // Update profile stats
+  state.user.points += 50;
+}
+
+/* ============================================================
+   ORDERS PAGE
+   ============================================================ */
+function switchOrderTab(type, btn) {
+  document.querySelectorAll('.order-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderOrders(type);
+}
+
+const STEP_LABELS = ['Confirmed','Preparing','On the way','Delivered'];
+
+function renderOrders(type) {
+  const el = document.getElementById('orders-scroll');
+  const orders = type==='active'
+    ? state.orders.filter(o => o.status !== 'delivered')
+    : state.orders.filter(o => o.status === 'delivered');
+
+  if (!orders.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-emoji">${type==='active'?'🛵':'📦'}</div><div class="empty-title">No ${type==='active'?'active':'past'} orders</div><div class="empty-sub">${type==='active'?'Order something delicious!':'Your order history will appear here'}</div></div>`;
+    return;
+  }
+
+  el.innerHTML = orders.map(o => {
+    const itemsSummary = o.items.map(c=>`${c.qty}x ${c.item.name}`).join(', ');
+    if (type === 'active') {
+      return `
+        <div class="order-card">
+          <div class="order-card-img" style="background-image:url('${o.restImg}')">
+            <div class="order-card-overlay"></div>
+            <div class="order-card-status">
+              <span class="pill pill-acc">🛵 ${STEP_LABELS[o.step] || 'Processing'}</span>
+              <span style="font-size:13px;color:var(--white);font-weight:600">ETA ${o.eta - o.step*4} min</span>
+            </div>
+          </div>
+          <div class="order-card-body">
+            <div class="order-card-name">${o.restName} · #${o.id}</div>
+            <div class="order-card-items">${itemsSummary}</div>
+            <div class="track-section" style="padding:0">
+              <div class="progress-bar-wrap">
+                <div class="progress-steps">
+                  ${STEP_LABELS.map((lbl,i) => `
+                    <div class="pstep ${i<o.step?'done':''} ${i===o.step?'curr':''}">
+                      <div class="pstep-dot">${i<o.step?'✓':''}</div>
+                      <div class="pstep-label">${lbl}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              ${o.step >= 2 ? `
+                <div class="driver-card" style="margin-bottom:12px">
+                  <div class="driver-ava" style="background-image:url('${o.driver.avatar}')"></div>
+                  <div>
+                    <div class="driver-name">${o.driver.name}</div>
+                    <div class="driver-rating">⭐ ${o.driver.rating} · 3,200+ deliveries</div>
+                  </div>
+                  <div class="driver-btns">
+                    <div class="driver-action-btn call" onclick="showToast('📞 Calling driver...')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.41 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 5.99 5.99l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                    </div>
+                    <div class="driver-action-btn" onclick="showToast('💬 Chat coming soon!')">
+                      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="track-map-fake">
+                  <div class="map-bg-grid"></div>
+                  <div class="map-road" style="top:35%;left:0;right:0;height:8px"></div>
+                  <div class="map-road" style="top:65%;left:0;right:0;height:6px"></div>
+                  <div class="map-road" style="left:30%;top:0;bottom:0;width:8px"></div>
+                  <div class="map-road" style="left:68%;top:0;bottom:0;width:6px"></div>
+                  <div class="map-glow" style="width:160px;height:160px;background:radial-gradient(circle,rgba(255,77,28,.12) 0%,transparent 70%);top:-30px;left:20px"></div>
+                  <div class="map-pin-wrap" style="top:90px;left:40px">
+                    <span style="font-size:24px">🏪</span>
+                    <span class="map-pin-lbl" style="background:var(--card3);color:var(--white)">Restaurant</span>
+                  </div>
+                  <div class="map-pin-wrap" style="top:40px;left:140px">
+                    <span class="rider-icon">🛵</span>
+                    <span class="map-pin-lbl" style="background:var(--acc);color:#fff">On way!</span>
+                  </div>
+                  <div class="map-pin-wrap" style="top:110px;right:30px">
+                    <span style="font-size:22px">📍</span>
+                    <span class="map-pin-lbl" style="background:var(--gold);color:#000">Home</span>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="eta-card" style="margin-top:12px">
+                <div>
+                  <div class="eta-label">Estimated Arrival</div>
+                  <div class="eta-time">${Math.max(1, o.eta - o.step*4)} min</div>
+                  <div class="eta-desc">Track your order above</div>
+                </div>
+                <span style="font-size:44px">🛵</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      return `
+        <div class="order-card">
+          <div class="order-card-img" style="background-image:url('${o.restImg}')">
+            <div class="order-card-overlay"></div>
+            <div class="order-card-status">
+              <span class="pill pill-green">✅ Delivered</span>
+            </div>
+          </div>
+          <div class="order-card-body">
+            <div class="order-card-name">${o.restName}</div>
+            <div class="order-card-items">${itemsSummary}</div>
+            <div class="order-card-foot">
+              <div class="order-total">$${o.total.toFixed(2)}</div>
+              <div style="display:flex;gap:8px">
+                <button class="btn-ghost" style="height:36px;font-size:12px" onclick="reorder(${JSON.stringify(o.id).replace(/"/g,'&quot;')})">Reorder</button>
+                <button class="btn-ghost" style="height:36px;font-size:12px" onclick="showToast('⭐ Rating feature coming soon!')">Rate</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }).join('');
+}
+
+function reorder(orderId) {
+  const order = state.orders.find(o => o.id === orderId);
+  if (!order) return;
+  state.cart = order.items.map(c => ({...c}));
+  updateCartBadge();
+  navigate('cart', document.querySelector('.nav-btn[data-page="cart"]'));
+  showToast('🔄 Items added to cart!');
+}
+
+/* ============================================================
+   PROFILE PAGE
+   ============================================================ */
+function renderProfile() {
+  if (!state.user) return;
+  document.getElementById('profile-name').textContent = state.user.name;
+  document.getElementById('profile-email').textContent = state.user.email;
+  document.getElementById('stat-orders').textContent = state.orders.filter(o=>o.status==='delivered').length;
+  const saved = state.orders.reduce((s,o) => s + (o.total * 0.1), 0);
+  document.getElementById('stat-saved').textContent = '$'+saved.toFixed(0);
+
+  const items = [
+    { emoji:'❤️', label:'Favorites',        badge: state.favorites.length || null },
+    { emoji:'📍', label:'Saved Addresses' },
+    { emoji:'💳', label:'Payment Methods' },
+    { emoji:'🎁', label:'Rewards & Points', badge:`${state.user.points} pts` },
+    { emoji:'🔔', label:'Notifications' },
+    { emoji:'⚙️', label:'Settings' },
+    { emoji:'🚪', label:'Sign Out',         action: 'logout' },
+  ];
+  document.getElementById('profile-menu').innerHTML = items.map(i => `
+    <div class="menu-list-item" onclick="${i.action==='logout'?'logout()':'showToast(\"🚧 Coming soon!\")'}" >
+      <div class="menu-list-icon">${i.emoji}</div>
+      <div class="menu-list-label">${i.label}</div>
+      ${i.badge ? `<span class="menu-list-badge">${i.badge}</span>` : ''}
+      <span class="menu-list-arrow">›</span>
+    </div>
+  `).join('');
+}
+
+function logout() {
+  state.user = null; state.cart = []; state.orders = [];
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('page-auth').style.display = 'flex';
+  document.getElementById('page-auth').classList.remove('hidden');
+  navigate('home', document.querySelector('.nav-btn[data-page="home"]'));
+  updateCartBadge();
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ============================================================
+   TIME
+   ============================================================ */
+function updateTime() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.querySelectorAll('.sb-time').forEach(el => el.textContent = `${h}:${m}`);
+}
+updateTime();
+setInterval(updateTime, 10000);
+
+/* ============================================================
+   GPS & LOCATION
+   ============================================================ */
+
+/** Show our custom permission explanation sheet */
+function requestGPS() {
+  if (!('geolocation' in navigator)) {
+    state.gpsStatus = 'unavailable';
+    updateLocationChip('unavailable');
+    showToast('📍 GPS not available on this device');
+    return;
+  }
+  // If already granted, just re-locate silently
+  if (state.gpsStatus === 'granted') { locateUser(true); return; }
+  // Show our in-app permission explanation modal
+  document.getElementById('gps-modal').classList.add('show');
+}
+
+/** User tapped "Allow" — now call the real browser API */
+function grantGPS() {
+  document.getElementById('gps-modal').classList.remove('show');
+  state.gpsStatus = 'requesting';
+  updateLocationChip('requesting');
+  showToast('📡 Getting your location…');
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      state.userLat    = pos.coords.latitude;
+      state.userLng    = pos.coords.longitude;
+      state.gpsStatus  = 'granted';
+      reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+      updateLocationChip('granted');
+      // Re-render home with distance-sorted list
+      if (state.user) {
+        renderHome();
+        showToast('✅ Location found! Showing nearby restaurants');
+      }
+    },
+    (err) => {
+      state.gpsStatus = 'denied';
+      updateLocationChip('denied');
+      const msgs = {
+        1: '❌ Location permission denied',
+        2: '❌ Location unavailable',
+        3: '❌ Location request timed out',
+      };
+      showToast(msgs[err.code] || '❌ Could not get location');
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+  );
+}
+
+/** User tapped "Not Now" */
+function denyGPS() {
+  document.getElementById('gps-modal').classList.remove('show');
+  state.gpsStatus = 'denied';
+  updateLocationChip('denied');
+  showToast('📍 Using default location: Downtown Houston');
+}
+
+/** Silent re-locate (no modal) */
+function locateUser(silent) {
+  if (!('geolocation' in navigator)) return;
+  state.gpsStatus = 'requesting';
+  updateLocationChip('requesting');
+  if (!silent) showToast('📡 Refreshing location…');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      state.userLat   = pos.coords.latitude;
+      state.userLng   = pos.coords.longitude;
+      state.gpsStatus = 'granted';
+      reverseGeocode(pos.coords.latitude, pos.coords.longitude);
+      updateLocationChip('granted');
+      if (state.user) renderHome();
+      if (!silent) showToast('✅ Location updated!');
+    },
+    () => { state.gpsStatus = 'denied'; updateLocationChip('denied'); },
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+  );
+}
+
+/** Update the location chip in the hero */
+function updateLocationChip(status) {
+  const label = document.getElementById('location-label');
+  const btn   = document.getElementById('locate-btn');
+  if (!label || !btn) return;
+  if (status === 'requesting') {
+    label.textContent = 'Locating…';
+    btn.style.borderColor = 'rgba(245,197,24,.4)';
+  } else if (status === 'granted') {
+    label.textContent = state.userAddress || 'Near You';
+    btn.style.borderColor = 'rgba(74,222,128,.4)';
+  } else if (status === 'denied' || status === 'unavailable') {
+    label.textContent = 'Downtown Houston';
+    btn.style.borderColor = 'rgba(255,255,255,.1)';
+  }
+}
+
+/**
+ * Haversine distance in km between user and a restaurant.
+ * Returns null if GPS not granted.
+ */
+function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2-lat1) * Math.PI/180;
+  const dLng = (lng2-lng1) * Math.PI/180;
+  const a = Math.sin(dLat/2)**2 +
+            Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) *
+            Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function getDistanceKm(rest) {
+  if (state.gpsStatus !== 'granted' || state.userLat === null) return null;
+  return haversine(state.userLat, state.userLng, rest.lat, rest.lng);
+}
+
+/** Sort restaurants by distance if GPS available, otherwise by rating */
+function sortByDistance(rests) {
+  if (state.gpsStatus !== 'granted' || state.userLat === null) return [...rests];
+  return [...rests].sort((a, b) => {
+    const da = haversine(state.userLat, state.userLng, a.lat, a.lng);
+    const db = haversine(state.userLat, state.userLng, b.lat, b.lng);
+    return da - db;
+  });
+}
+
+/**
+ * Reverse geocode using the free Nominatim API.
+ * Falls back gracefully if network unavailable.
+ */
+function reverseGeocode(lat, lng) {
+  fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`)
+    .then(r => r.json())
+    .then(data => {
+      const addr = data.address;
+      const label = addr.neighbourhood || addr.suburb || addr.city_district ||
+                    addr.town || addr.city || 'Near You';
+      state.userAddress = label;
+      const el = document.getElementById('location-label');
+      if (el) el.textContent = label;
+    })
+    .catch(() => {
+      // Network unavailable — keep generic label
+      state.userAddress = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      const el = document.getElementById('location-label');
+      if (el) el.textContent = 'Near You';
+    });
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+// Status bars placeholder
+document.querySelectorAll('.page').forEach(p => {
+  const sb = document.createElement('div');
+  sb.className = 'status-bar';
+  sb.innerHTML = `<div class="sb-time font-display"></div><div class="sb-icons"><svg viewBox="0 0 24 24"><path d="M1 6l4.8 11.5L12 4l6.2 13.5L23 6"/></svg><svg viewBox="0 0 16 16"><rect x="0" y="4" width="3" height="8" rx="1"/><rect x="4" y="2" width="3" height="10" rx="1"/><rect x="8" y="0" width="3" height="12" rx="1"/><rect x="12" y="-1" width="3" height="13" rx="1" opacity=".3"/></svg><svg viewBox="0 0 24 24"><path d="M23 7a14.5 14.5 0 0 0-22 0M16.7 10.7a7 7 0 0 0-9.4 0M12 14h.01M5 19l7 0 7 0" stroke-width="1.5" fill="none"/></svg></svg></div>`;
+  p.insertBefore(sb, p.firstChild);
+});
+updateTime();
+</script>
+</body>
+</html>
